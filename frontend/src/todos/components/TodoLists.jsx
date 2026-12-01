@@ -1,4 +1,4 @@
-import { Fragment, useState, useRef, useCallback, useEffect } from 'react'
+import { Fragment, useState } from 'react'
 import {
   Card,
   CardContent,
@@ -14,16 +14,13 @@ import {
 } from '@mui/material'
 import DeleteIcon from '@mui/icons-material/Delete'
 import ReceiptIcon from '@mui/icons-material/Receipt'
-import { deleteTodoList, fetchTodoLists, updateTodoList } from '../api'
-import { createTodoListSaveQueue } from '../saveQueue'
+import { deleteTodoList, fetchTodoLists } from '../api'
 import useAbortableFetch from '../abortableFetch'
 import { CreateTodoList } from './CreateTodoList'
 import { TodoListForm } from './TodoListForm'
+import { useTodoListSaveQueues } from '../useTodoListSaveQueues'
 
 export const TodoLists = ({ style }) => {
-  const queueRegistry = useRef(new Map())
-  const lastObservedSnapshots = useRef(new Map())
-  const [saveStatuses, setSaveStatuses] = useState({})
   const [activeListId, setActiveListId] = useState()
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -34,23 +31,26 @@ export const TodoLists = ({ style }) => {
     error,
   } = useAbortableFetch(fetchTodoLists)
 
+  const { disposeQueue, saveStatuses, getOrCreateSaveQueue } = useTodoListSaveQueues(todoLists)
+
   const onListCreated = (createdList) => {
     setTodoLists((previousLists) => [...previousLists, createdList])
   }
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (todoListId) => {
     setDeleteError('')
     setDeleting(true)
     try {
-      await deleteTodoList(id)
-      const queue = queueRegistry.current.get(id)
-      if (queue) queue.dispose()
+      await deleteTodoList(todoListId)
+      disposeQueue(todoListId)
 
       setActiveListId((currentActiveId) => {
-        return currentActiveId === id ? null : currentActiveId
+        return currentActiveId === todoListId ? null : currentActiveId
       })
 
-      setTodoLists((previousLists) => previousLists.filter((todoList) => todoList.id !== id))
+      setTodoLists((previousLists) =>
+        previousLists.filter((todoList) => todoList.id !== todoListId),
+      )
     } catch (error) {
       setDeleteError(error.message)
     } finally {
@@ -130,39 +130,6 @@ export const TodoLists = ({ style }) => {
     const { retry } = getOrCreateSaveQueue(todoListId)
     retry()
   }
-
-  const getOrCreateSaveQueue = useCallback((todoListId) => {
-    let queue = queueRegistry.current.get(todoListId)
-    if (queue) return queue
-    const save = (snapshot) => {
-      return updateTodoList(todoListId, snapshot)
-    }
-    const onStatusChange = (status, error) => {
-      setSaveStatuses((currentSaveStatuses) => {
-        return { ...currentSaveStatuses, [todoListId]: { status, error } }
-      })
-    }
-    queue = createTodoListSaveQueue({ save, onStatusChange })
-    queueRegistry.current.set(todoListId, queue)
-
-    return queue
-  }, [])
-
-  useEffect(() => {
-    if (todoLists === null) return
-    for (const todoList of todoLists) {
-      const lastSnapshot = lastObservedSnapshots.current.get(todoList.id)
-      if (!lastSnapshot) {
-        lastObservedSnapshots.current.set(todoList.id, todoList)
-      } else if (lastSnapshot === todoList) {
-        continue
-      } else {
-        lastObservedSnapshots.current.set(todoList.id, todoList)
-        const { schedule } = getOrCreateSaveQueue(todoList.id)
-        schedule(todoList)
-      }
-    }
-  }, [todoLists, getOrCreateSaveQueue])
 
   if (loading) {
     return <Typography component='h2'>Loading ToDo Lists</Typography>
