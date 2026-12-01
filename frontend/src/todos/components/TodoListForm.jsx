@@ -1,52 +1,76 @@
-import React, { useState } from 'react'
-import { TextField, Card, CardContent, CardActions, Button, Typography } from '@mui/material'
-import DeleteIcon from '@mui/icons-material/Delete'
+import {
+  TextField,
+  Card,
+  CardContent,
+  Typography,
+  Alert,
+  CardActions,
+  Button,
+  Checkbox,
+} from '@mui/material'
+
 import AddIcon from '@mui/icons-material/Add'
+import DeleteIcon from '@mui/icons-material/Delete'
 
-export const TodoListForm = ({ todoList, saveTodoList }) => {
-  const [todos, setTodos] = useState(todoList.todos)
-
+export const TodoListForm = ({
+  todoList,
+  onTodoTextChange,
+  onAddTodo,
+  onDeleteTodo,
+  onTodoCompleteChange,
+}) => {
   const handleSubmit = (event) => {
     event.preventDefault()
-    saveTodoList(todoList.id, { todos })
   }
 
   return (
     <Card sx={{ margin: '0 1rem' }}>
       <CardContent>
         <Typography component='h2'>{todoList.title}</Typography>
+        {!todoList.todos.length && (
+          <Alert sx={{ marginTop: '1rem' }} variant='outlined' severity='info'>
+            Nothing todo!
+          </Alert>
+        )}
         <form
           onSubmit={handleSubmit}
           style={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}
         >
-          {todos.map((name, index) => (
-            <div key={index} style={{ display: 'flex', alignItems: 'center' }}>
+          {todoList.todos.map((todo, index) => (
+            <div key={todo.id} style={{ display: 'flex', alignItems: 'center' }}>
               <Typography sx={{ margin: '8px' }} variant='h6'>
                 {index + 1}
               </Typography>
               <TextField
                 sx={{ flexGrow: 1, marginTop: '1rem' }}
                 label='What to do?'
-                value={name}
+                value={todo.text}
                 onChange={(event) => {
-                  setTodos([
-                    // immutable update
-                    ...todos.slice(0, index),
-                    event.target.value,
-                    ...todos.slice(index + 1),
-                  ])
+                  onTodoTextChange(todoList.id, todo.id, event.target.value)
+                }}
+              />
+              <Checkbox
+                sx={{ margin: '8px' }}
+                checked={todo.completed}
+                inputProps={{
+                  'aria-label':
+                    'Mark ' +
+                    (todo.text.trim() || 'this') +
+                    (todo.completed ? ' not complete' : ' complete'),
+                }}
+                onChange={(event) => {
+                  onTodoCompleteChange(todoList.id, todo.id, event.target.checked)
                 }}
               />
               <Button
                 sx={{ margin: '8px' }}
                 size='small'
+                type='button'
                 color='secondary'
+                aria-label={'Delete ' + (todo.text.trim() || 'this')}
                 onClick={() => {
-                  setTodos([
-                    // immutable delete
-                    ...todos.slice(0, index),
-                    ...todos.slice(index + 1),
-                  ])
+                  if (window.confirm(`Delete ${todo.text.trim() || 'this'} todo?`))
+                    onDeleteTodo(todoList.id, todo.id)
                 }}
               >
                 <DeleteIcon />
@@ -54,17 +78,8 @@ export const TodoListForm = ({ todoList, saveTodoList }) => {
             </div>
           ))}
           <CardActions>
-            <Button
-              type='button'
-              color='primary'
-              onClick={() => {
-                setTodos([...todos, ''])
-              }}
-            >
+            <Button type='button' color='primary' onClick={() => onAddTodo(todoList.id)}>
               Add Todo <AddIcon />
-            </Button>
-            <Button type='submit' variant='contained' color='primary'>
-              Save
             </Button>
           </CardActions>
         </form>

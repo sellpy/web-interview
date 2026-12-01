@@ -176,12 +176,12 @@ function handleError(error, req, res, next) {
 }
 
 function validateTodoItemIds(todos) {
-  let seen = new Set()
+  const seenIds = new Set()
 
   for (const todo of todos) {
     if (!todo.id.trim()) return 'Todo item id cannot be empty.'
-    if (seen.has(todo.id)) return 'Todo item ids cannot be duplicated.'
-    seen.add(todo.id)
+    if (seenIds.has(todo.id)) return 'Todo item ids cannot be duplicated.'
+    seenIds.add(todo.id)
   }
   return null
 }
