@@ -224,7 +224,5 @@ export const TodoLists = ({ style }) => {
 }
 
 const isTodoListComplete = (todoList) => {
-  const nonBlankTodos = todoList.todos.filter((todo) => todo.text.trim())
-
-  return nonBlankTodos.length > 0 && nonBlankTodos.every((todo) => todo.completed)
+  return todoList.todos.length > 0 && todoList.todos.every((todo) => todo.completed)
 }
